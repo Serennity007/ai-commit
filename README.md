@@ -363,7 +363,7 @@ That's the default behavior! After `aic` suggests a message, you can:
 
 ### Can I use it in a monorepo?
 
-Yes. `aic` automatically detects the scope from your file paths. If all changed files are in `packages/auth/`, it will suggest `(auth)` as the scope.
+Partially. `aic` derives the scope from the top-level directory of the changed files (with `src`, `lib`, `app`, `pages` and `components` unwrapped), so changes under `packages/auth/` produce `feat(packages)`; pass `--scope auth` when you want the package name instead.
 
 ### What Node.js version do I need?
 
