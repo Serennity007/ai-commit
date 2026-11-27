@@ -135,6 +135,42 @@ index abc1234..def5678 100644
   assertTrue(result.renamedFiles.includes('src/new-name.ts'), 'Should detect renamed file');
 });
 
+test('should parse paths containing a directory named "b"', () => {
+  const bDiff = `diff --git a/src/b/gadget.js b/src/b/gadget.js
+new file mode 100644
+index 0000000..abc1234
+--- /dev/null
++++ b/src/b/gadget.js
+@@ -0,0 +1 @@
++export const g = 1;`;
+  const result = analyzeDiff(bDiff);
+  assertDeepEqual(result.newFiles, ['src/b/gadget.js'], 'Should not truncate the path at the first b/');
+});
+
+test('should parse root-level paths under a directory named "b"', () => {
+  const bDiff = `diff --git a/b/widget.js b/b/widget.js
+new file mode 100644
+index 0000000..abc1234
+--- /dev/null
++++ b/b/widget.js
+@@ -0,0 +1 @@
++export const w = 1;`;
+  const result = analyzeDiff(bDiff);
+  assertDeepEqual(result.newFiles, ['b/widget.js'], 'Should keep the full b/widget.js path');
+});
+
+test('should parse quoted paths emitted by git', () => {
+  const quotedDiff = `diff --git "a/\\347\\240\\224\\347\\251\\266 notes.js" "b/\\347\\240\\224\\347\\251\\266 notes.js"
+new file mode 100644
+index 0000000..abc1234
+--- /dev/null
++++ "b/\\347\\240\\224\\347\\251\\266 notes.js"
+@@ -0,0 +1 @@
++const n = 1;`;
+  const result = analyzeDiff(quotedDiff);
+  assertDeepEqual(result.newFiles, ['研究 notes.js'], 'Should decode the quoted path');
+});
+
 // ═══════════════════════════════════════════════════════════════
 // Test Group: classifyChange
 // ═══════════════════════════════════════════════════════════════
@@ -336,6 +372,26 @@ new file mode 100644
 +export const a = 1;`;
   const msg = generateCommitMessage(diff, { scope: 'core' });
   assertTrue(msg.includes('(core)'), `Should include scope: "${msg}"`);
+});
+
+test('should detect scope from a directory named "b"', () => {
+  const diff = `diff --git a/src/b/gadget.js b/src/b/gadget.js
+new file mode 100644
+--- /dev/null
++++ b/src/b/gadget.js
+@@ -0,0 +1 @@
++export const g = 1;`;
+  assertEqual(generateCommitMessage(diff), 'feat(b): add gadget');
+});
+
+test('should detect scope for root-level files under a directory named "b"', () => {
+  const diff = `diff --git a/b/widget.js b/b/widget.js
+new file mode 100644
+--- /dev/null
++++ b/b/widget.js
+@@ -0,0 +1 @@
++export const w = 1;`;
+  assertEqual(generateCommitMessage(diff), 'feat(b): add widget');
 });
 
 // ═══════════════════════════════════════════════════════════════

@@ -41,6 +41,77 @@ function getStagedFiles() {
 }
 
 /**
+ * Decode a C-style quoted Git path (the form Git uses when a path contains
+ * special bytes such as non-ASCII characters).
+ * @param {string} quotedPath - Path content without the surrounding quotes
+ * @returns {string} The decoded path
+ */
+function unquoteGitPath(quotedPath) {
+  const escapeMap = {
+    a: 7,
+    b: 8,
+    f: 12,
+    n: 10,
+    r: 13,
+    t: 9,
+    v: 11,
+    '\\': 92,
+    '"': 34
+  };
+  const bytes = [];
+
+  for (let i = 0; i < quotedPath.length; i++) {
+    const char = quotedPath[i];
+    if (char !== '\\') {
+      bytes.push(...Buffer.from(char, 'utf8'));
+      continue;
+    }
+
+    const next = quotedPath[i + 1];
+    if (next === undefined) {
+      bytes.push(92);
+      break;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(escapeMap, next)) {
+      bytes.push(escapeMap[next]);
+      i++;
+      continue;
+    }
+
+    const octal = quotedPath.slice(i + 1).match(/^[0-7]{1,3}/);
+    if (octal) {
+      bytes.push(parseInt(octal[0], 8));
+      i += octal[0].length;
+      continue;
+    }
+
+    // Unknown escape: keep the backslash, then process the escaped char.
+    bytes.push(92);
+  }
+
+  return Buffer.from(bytes).toString('utf8');
+}
+
+/**
+ * Extract the post-image (b-side) file path from a `diff --git` header line.
+ * Both sides are matched explicitly so a directory named `b` inside the path
+ * (e.g. `a/src/b/gadget.js b/src/b/gadget.js`) cannot truncate the result.
+ * @param {string} headerLine - Header line with the leading `diff --git ` removed
+ * @returns {string|null} The b-side path, or null when the header is unparsable
+ */
+function parseDiffHeaderPath(headerLine) {
+  // Git quotes headers whose paths contain non-ASCII or otherwise special bytes.
+  const quoted = headerLine.match(/^"a\/((?:\\.|[^"\\])*)" "b\/((?:\\.|[^"\\])*)"$/);
+  if (quoted) {
+    return unquoteGitPath(quoted[2]);
+  }
+
+  const plain = headerLine.match(/^a\/(.+) b\/(.+)$/);
+  return plain ? plain[2] : null;
+}
+
+/**
  * Parse the diff to detect new, deleted, modified, and renamed files
  * @param {string} diff - The git diff output
  * @returns {Object} Parsed diff information
@@ -67,8 +138,7 @@ function analyzeDiff(diff) {
 
     // Extract file path from the first line (a/path b/path)
     const headerLine = lines[0] || '';
-    const bPathMatch = headerLine.match(/b\/(.+)$/);
-    const filePath = bPathMatch ? bPathMatch[1] : '';
+    const filePath = parseDiffHeaderPath(headerLine);
 
     if (!filePath) continue;
 
