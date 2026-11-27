@@ -123,8 +123,11 @@ aic --no-verify
 # Auto-commit without confirmation
 aic --yes
 
-# Output as JSON (for CI pipelines)
+# Output as JSON and commit without prompting (for CI pipelines)
 aic --json
+
+# Output as JSON without committing
+aic --json --dry-run
 ```
 
 ---
@@ -139,7 +142,7 @@ aic --json
 | `--dry-run` | `-d` | Preview only, don't commit | `false` |
 | `--no-verify` | — | Skip git hooks | `false` |
 | `--yes` | `-y` | Skip confirmation prompt | `false` |
-| `--json` | — | Output result as JSON | `false` |
+| `--json` | — | Output result as JSON; non-interactive (commits unless `--dry-run`) | `false` |
 | `--version` | `-V` | Show version | — |
 | `--help` | `-h` | Show help | — |
 
@@ -261,10 +264,18 @@ jobs:
 
 ### JSON Output for Pipelines
 
+`--json` is non-interactive: `--yes` is implied, so the commit is created without a
+prompt once the message is generated. Pass `--dry-run` to preview without committing
+(the payload then reports `"dryRun": true`). The `type` and `scope` fields describe
+the message that was actually generated — the auto-detected scope is reported even
+when `--scope` was not supplied.
+
 ```bash
 $ aic --json
 {
   "message": "feat(auth): add OAuth2 login flow",
+  "type": "feat",
+  "scope": "auth",
   "files": ["src/auth/oauth.ts", "src/auth/callback.ts"],
   "dryRun": false
 }

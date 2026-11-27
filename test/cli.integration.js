@@ -17,12 +17,40 @@ function scenario(name, fn) {
     const hooks = path.join(cwd, 'hooks'); fs.mkdirSync(hooks); git('config', 'core.hooksPath', hooks.replace(/\\/g, '/'));
     git('commit', '--allow-empty', '-qm', 'fixture seed');
     const head = git('rev-parse', 'HEAD');
-    const stage = (file = 'example.js') => { fs.writeFileSync(path.join(cwd, file), 'const value = 1;\n'); git('add', '--', file); return file; };
+    const stage = (file = 'example.js') => { fs.mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true }); fs.writeFileSync(path.join(cwd, file), 'const value = 1;\n'); git('add', '--', file); return file; };
     fn({ run, git, head, stage, hooks }); passed++; console.log(`  ✓ ${name}`);
   } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
 }
 scenario('JSON dry-run is parseable and preserves staged filenames', ({ run, stage, git, head }) => {
   const file = stage('研究 notes.js'); const r = run('--json', '--dry-run'); assert.strictEqual(r.status, 0, r.stderr); assert.deepStrictEqual(JSON.parse(r.stdout).files, [file]); assert.strictEqual(git('rev-parse', 'HEAD'), head);
+});
+scenario('--json --dry-run previews without committing', ({ run, stage, git, head }) => {
+  stage(); const r = run('--json', '--dry-run'); assert.strictEqual(r.status, 0, r.stderr);
+  const payload = JSON.parse(r.stdout); assert.strictEqual(payload.dryRun, true); assert.strictEqual(git('rev-parse', 'HEAD'), head, 'HEAD should not advance');
+});
+scenario('--json --yes creates a commit', ({ run, stage, git, head }) => {
+  stage(); const r = run('--json', '--yes'); assert.strictEqual(r.status, 0, r.stderr);
+  const payload = JSON.parse(r.stdout); assert.strictEqual(payload.dryRun, false);
+  assert.notStrictEqual(git('rev-parse', 'HEAD'), head, 'HEAD should advance');
+  assert.strictEqual(git('log', '-1', '--format=%s'), payload.message.split('\n')[0]);
+});
+scenario('--json without --yes commits non-interactively', ({ run, stage, git, head }) => {
+  stage(); const r = run('--json'); assert.strictEqual(r.status, 0, r.stderr);
+  const payload = JSON.parse(r.stdout); assert.strictEqual(payload.dryRun, false);
+  assert.notStrictEqual(git('rev-parse', 'HEAD'), head, 'HEAD should advance without a prompt');
+});
+scenario('--json --yes on an empty index still reports an empty result', ({ run, git, head }) => {
+  const r = run('--json', '--yes'); assert.strictEqual(r.status, 0, r.stderr);
+  const payload = JSON.parse(r.stdout); assert.deepStrictEqual(payload.files, []); assert.strictEqual(payload.message, null);
+  assert.strictEqual(git('rev-parse', 'HEAD'), head, 'empty index should not commit');
+});
+scenario('JSON metadata reports the scope used in the message', ({ run, stage }) => {
+  stage('src/auth/login.js'); const r = run('--json', '--dry-run'); assert.strictEqual(r.status, 0, r.stderr);
+  const payload = JSON.parse(r.stdout); assert.strictEqual(payload.scope, 'auth'); assert.strictEqual(payload.message, 'feat(auth): add login');
+});
+scenario('a directory named "b" yields a b scope, not a malformed one', ({ run, stage }) => {
+  stage('src/b/gadget.js'); const r = run('--json', '--dry-run'); assert.strictEqual(r.status, 0, r.stderr);
+  const payload = JSON.parse(r.stdout); assert.strictEqual(payload.message, 'feat(b): add gadget'); assert.strictEqual(payload.scope, 'b');
 });
 scenario('empty index produces a JSON object', ({ run }) => {
   const r = run('--json'); assert.strictEqual(r.status, 0); assert.deepStrictEqual(JSON.parse(r.stdout).files, []);

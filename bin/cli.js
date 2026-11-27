@@ -16,7 +16,7 @@ const {
   displayResult,
   runCommit
 } = require('../src/index');
-const { promptCommitDetails, promptConfirm } = require('../src/prompts');
+const { promptCommitDetails, promptConfirm, parseCommitMessage } = require('../src/prompts');
 
 program
   .name('aic')
@@ -27,7 +27,7 @@ program
   .option('-m, --message <message>', 'Custom commit message (bypasses AI generation)')
   .option('-d, --dry-run', 'Show generated message without committing')
   .option('--no-verify', 'Skip git hooks during commit')
-  .option('--json', 'Output result as JSON')
+  .option('--json', 'Output result as JSON (non-interactive; commits unless --dry-run)')
   .option('-y, --yes', 'Skip confirmation prompt')
   .addHelpText('after', `
 ${chalk.bold('Examples:')}
@@ -36,7 +36,8 @@ ${chalk.bold('Examples:')}
   $ ${chalk.cyan('aic --scope auth')}              # Set scope to auth
   $ ${chalk.cyan('aic --dry-run')}                 # Preview message without committing
   $ ${chalk.cyan('aic -m "custom message"')}       # Use custom message directly
-  $ ${chalk.cyan('aic --json')}                    # Output as JSON for CI pipelines
+  $ ${chalk.cyan('aic --json')}                    # Output JSON and commit (CI pipelines)
+  $ ${chalk.cyan('aic --json --dry-run')}          # Output JSON without committing
   $ ${chalk.cyan('aic --no-verify')}               # Skip pre-commit hooks
 
 ${chalk.bold('Conventional Commits:')}
@@ -104,16 +105,25 @@ async function main() {
     genSpinner.succeed(chalk.green('Commit message generated'));
   }
 
-  // Step 3: JSON output mode (skip UI)
+  // Step 3: JSON output mode (non-interactive, no UI)
   if (opts.json) {
+    if (!opts.dryRun) {
+      // JSON mode is non-interactive, so --yes is implied: commit without prompting.
+      try {
+        await runCommit(message, opts.verify);
+      } catch (err) {
+        console.error(chalk.red(`  Error: ${err.message}`));
+        process.exit(1);
+      }
+    }
+    const parsed = parseCommitMessage(message);
     console.log(JSON.stringify({
       message,
-      type: opts.type || message.split('(')[0].split(':')[0].trim(),
-      scope: opts.scope || null,
+      type: opts.type || parsed.type || null,
+      scope: parsed.scope || null,
       files: stagedFiles,
       dryRun: !!opts.dryRun
     }, null, 2));
-    if (opts.dryRun) process.exit(0);
     return;
   }
 

@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased · 2026-10-30
 
+- `--json` is now non-interactive end to end: it commits without prompting unless `--dry-run` is passed, and the JSON payload reports the `type`/`scope` actually used in the generated message.
+- Diff paths containing a directory named `b` (e.g. `src/b/gadget.js`, `b/widget.js`) are parsed correctly, so scopes are no longer malformed (`feat(b): ...` instead of `feat(gadget.js b): ...`). Quoted (non-ASCII) paths are decoded as well.
 - JSON stdout is parseable, including when the index is empty; progress messages remain on stderr.
 - `--no-verify` correctly bypasses hooks; default commits still run them. Messages are passed as literal Git arguments, not shell command text.
 - NUL-delimited staged paths preserve Unicode and whitespace.
 - Correct scoped npm install commands and repository links.
-- Validation: 40 existing checks plus 4 real-CLI scenarios passed on Windows / Node.js 24.18.0. Tests use temporary repositories and controlled hooks. No new npm version has been published.
+- Validation: 45 unit checks plus 10 real-CLI scenarios passed on Windows / Node.js 24.18.0. Tests use temporary repositories and controlled hooks. No new npm version has been published.
 
 ## [1.0.0] - 2024-01-01
 
